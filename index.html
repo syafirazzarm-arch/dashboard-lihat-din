@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Dashboard Pengelolaan Kos</title>
+<meta name="claude:search" content="Dashboard pengelolaan kos di Makassar untuk tiga kos (Anggrek, Melati, Cendana). Menampilkan pendapatan, tagihan lunas dan belum lunas, serta okupansi kamar periode Desember 2026, lengkap dengan rekonsiliasi angka terhadap VIEW PostgreSQL. Data fiktif untuk tugas basis data.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f2f5f1;--card:#fff;--ink:#17262b;--mute:#5d6e72;--line:#dbe3df;
+  --anggrek:#8a4a9c;--melati:#1f8a7d;--cendana:#b4741a;--ok:#1f8a7d;--warn:#c0452f;--track:#e6ece8;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101a1d;--card:#182428;--ink:#e8f0ee;--mute:#93a6a9;--line:#2a393d;
+  --anggrek:#c58ad6;--melati:#4fc3b3;--cendana:#e2a14a;--ok:#4fc3b3;--warn:#ef7a63;--track:#243338}}
+:root[data-theme="dark"]{
+  --bg:#101a1d;--card:#182428;--ink:#e8f0ee;--mute:#93a6a9;--line:#2a393d;
+  --anggrek:#c58ad6;--melati:#4fc3b3;--cendana:#e2a14a;--ok:#4fc3b3;--warn:#ef7a63;--track:#243338}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans",system-ui,sans-serif;line-height:1.5}
+main{max-width:1040px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:clamp(1.6rem,4vw,2.3rem);font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:1rem;font-weight:800;margin:0 0 14px}
+.sub{color:var(--mute);margin:0 0 24px;max-width:62ch}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px}
+.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.kpi b{display:block;font-size:1.7rem;font-weight:800;letter-spacing:-.02em}
+.kpi span{color:var(--mute);font-size:.85rem}
+.row{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;margin:12px 0;font-size:.9rem}
+.bar{height:22px;border-radius:5px;background:var(--track);display:flex;overflow:hidden}
+.bar i{display:block;height:100%}
+.val{font-weight:600;min-width:84px;text-align:right}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:.8rem;margin-top:10px}
+.legend s{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;text-decoration:none;vertical-align:baseline}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right}
+.tag{padding:2px 9px;border-radius:99px;font-size:.78rem;font-weight:600;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.8rem;color:var(--mute);white-space:pre-wrap;display:block}
+.ok{color:var(--ok);font-weight:600}
+footer{color:var(--mute);font-size:.8rem;margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+<h1>Pengelolaan Kos, Desember 2026</h1>
+<p class="sub">Tiga kos di Makassar: pendapatan, status pembayaran tagihan, dan keterisian kamar. Semua angka dibaca dari empat VIEW schema pengelolaan_kos.</p>
+
+<section class="grid kpis" aria-label="Ringkasan">
+  <div class="card kpi"><b id="k1"></b><span>Pendapatan dari tagihan lunas</span></div>
+  <div class="card kpi"><b id="k2"></b><span>Tagihan belum dibayar</span></div>
+  <div class="card kpi"><b id="k3"></b><span>Tagihan lunas dari total tagihan</span></div>
+  <div class="card kpi"><b id="k4"></b><span>Kamar terisi dari seluruh kamar</span></div>
+</section>
+
+<section class="grid two">
+  <div class="card"><h2>Pendapatan per kos</h2><div id="v1"></div></div>
+  <div class="card"><h2>Keterisian kamar per kos</h2><div id="v2"></div>
+    <div class="legend"><span><s style="background:var(--melati)"></s>Terisi</span><span><s style="background:var(--track);border:1px solid var(--line)"></s>Tersedia</span></div></div>
+</section>
+
+<section class="grid two">
+  <div class="card"><h2>Status tagihan per kos</h2><div id="v3"></div>
+    <div class="legend"><span><s style="background:var(--ok)"></s>Lunas</span><span><s style="background:var(--warn)"></s>Belum lunas</span></div></div>
+  <div class="card"><h2>Tagihan yang perlu ditagih</h2><div class="scroll"><table id="v4"></table></div></div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+  <h2>Rekonsiliasi dengan hasil SELECT dari VIEW</h2>
+  <div class="scroll"><table id="rk"></table></div>
+</section>
+<footer>Data fiktif untuk tugas Project SQL. Periode tagihan: 1 Desember 2026, jatuh tempo 10 Desember 2026.</footer>
+</main>
+<script>
+const rupiah=n=>"Rp"+n.toLocaleString("id-ID");
+const warna={"Kos Anggrek":"var(--anggrek)","Kos Melati":"var(--melati)","Kos Cendana":"var(--cendana)"};
+// view_pendapatan_kos
+const pend=[{k:"Kos Anggrek",lunas:4,total:3000000},{k:"Kos Melati",lunas:3,total:2400000},{k:"Kos Cendana",lunas:1,total:850000}];
+// view_ringkasan_kos
+const ring=[{k:"Kos Anggrek",kamar:10,isi:4},{k:"Kos Melati",kamar:10,isi:3},{k:"Kos Cendana",kamar:10,isi:3}];
+// view_tagihan
+const tag=[["Aisyah Putri","Kos Anggrek","A01",750000,"Lunas"],["Muhammad Rizky","Kos Anggrek","A02",750000,"Lunas"],["Nurul Hidayah","Kos Anggrek","A03",750000,"Lunas"],["Andi Fajar","Kos Anggrek","A04",750000,"Lunas"],["Siti Rahma","Kos Melati","M01",800000,"Lunas"],["Ahmad Fauzan","Kos Melati","M02",800000,"Lunas"],["Dewi Anggraini","Kos Melati","M03",800000,"Lunas"],["Ilham Saputra","Kos Cendana","C01",850000,"Lunas"],["Fitriani","Kos Cendana","C02",850000,"Belum Lunas"],["Arman Syah","Kos Cendana","C03",850000,"Belum Lunas"]]
+ .map(r=>({nama:r[0],k:r[1],kamar:r[2],jml:r[3],st:r[4]}));
+
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const totalPend=sum(pend,x=>x.total);
+const belum=tag.filter(t=>t.st!=="Lunas");
+const sumBelum=sum(belum,t=>t.jml);
+const nLunas=sum(pend,x=>x.lunas);
+const kamar=sum(ring,x=>x.kamar), isi=sum(ring,x=>x.isi);
+k1.textContent=rupiah(totalPend);
+k2.textContent=rupiah(sumBelum);
+k3.textContent=nLunas+" dari "+tag.length;
+k4.textContent=isi+" dari "+kamar;
+
+const maxP=Math.max(...pend.map(x=>x.total));
+v1.innerHTML=pend.map(x=>`<div class="row"><span>${x.k}</span><div class="bar"><i style="width:${x.total/maxP*100}%;background:${warna[x.k]}"></i></div><span class="val">${rupiah(x.total)}</span></div>`).join("");
+v2.innerHTML=ring.map(x=>`<div class="row"><span>${x.k}</span><div class="bar"><i style="width:${x.isi/x.kamar*100}%;background:var(--melati)"></i></div><span class="val">${x.isi} dari ${x.kamar}</span></div>`).join("");
+v3.innerHTML=pend.map(x=>{const t=tag.filter(a=>a.k===x.k).length;return `<div class="row"><span>${x.k}</span><div class="bar"><i style="width:${x.lunas/t*100}%;background:var(--ok)"></i><i style="width:${(t-x.lunas)/t*100}%;background:var(--warn)"></i></div><span class="val">${x.lunas} dari ${t}</span></div>`}).join("");
+v4.innerHTML="<tr><th>Penghuni</th><th>Kos</th><th>Kamar</th><th class='n'>Tagihan</th><th>Status</th></tr>"+belum.map(t=>`<tr><td>${t.nama}</td><td>${t.k}</td><td>${t.kamar}</td><td class="n">${rupiah(t.jml)}</td><td><span class="tag">${t.st}</span></td></tr>`).join("");
+
+const hit=[
+ ["Total pendapatan",rupiah(totalPend),rupiah(6250000),"SELECT SUM(total_pendapatan) FROM pengelolaan_kos.view_pendapatan_kos;"],
+ ["Kamar terisi",isi+" dari "+kamar,"10 dari 30","SELECT SUM(kamar_terisi), SUM(total_kamar) FROM pengelolaan_kos.view_ringkasan_kos;"],
+ ["Tagihan belum lunas",rupiah(sumBelum),rupiah(1700000),"SELECT SUM(jumlah_tagihan) FROM pengelolaan_kos.view_tagihan WHERE status_tagihan = 'Belum Lunas';"]];
+rk.innerHTML="<tr><th>Angka</th><th>Di dashboard</th><th>Hasil SELECT</th><th>Cocok</th><th>Query</th></tr>"+hit.map(h=>`<tr><td>${h[0]}</td><td>${h[1]}</td><td>${h[2]}</td><td class="ok">${h[1]===h[2]?"Ya":"Tidak"}</td><td><code>${h[3]}</code></td></tr>`).join("");
+</script>
+</body>
+</html>
